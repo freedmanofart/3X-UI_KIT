@@ -1,0 +1,46 @@
+name: 3x-ui-kit
+
+services:
+  panel:
+    image: ${XUI_IMAGE:?Укажите проверенный образ 3x-ui}
+    networks:
+      default:
+        aliases:
+          - ${PANEL_DNS_NAME:?Укажите DNS-имя в TLS-сертификате панели}
+    environment:
+      XUI_ENABLE_FAIL2BAN: "false"
+    ports:
+      - "${TAILNET_IP:?Укажите Tailscale IP}:25043:25043"
+    volumes:
+      - panel-db:/etc/x-ui
+      - ./secrets/panel-tls:/run/panel-tls:ro,Z
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  kit-sub:
+    image: freedomvpn-kit-sub:1.2.1
+    build:
+      context: ../../scripts
+      dockerfile: ../deploy/container/kit-sub.Dockerfile
+      network: host
+    environment:
+      KIT_SUB_CONFIG: /run/kit/config.json
+      KIT_SUB_RULES: /run/kit/rules.yaml
+      PYTHONDONTWRITEBYTECODE: "1"
+    ports:
+      - "127.0.0.1:18083:18083"
+    volumes:
+      - ./secrets/kit-sub:/run/kit:ro,Z
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    restart: unless-stopped
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1400"
+
+volumes:
+  panel-db:
